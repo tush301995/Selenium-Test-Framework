@@ -1,72 +1,58 @@
+
 pipeline {
-    agent any  
+    agent any
 
     tools {
-    
-    maven 'maven-3.10.3'
-}
-
-    environment {
-        COMPOSE_PATH = "${WORKSPACE}/docker" // 🔁 Adjust if compose file is elsewhere
-        SELENIUM_GRID = "true"
+        
+        maven 'maven-3.10.3'
     }
 
     stages {
-        stage('Start Selenium Grid via Docker Compose') {
-            steps {
-                script {
-                    echo "Starting Selenium Grid with Docker Compose..."
-                    bat "docker compose -f ${COMPOSE_PATH}\\docker-compose.yml up -d"
-                    echo "Waiting for Selenium Grid to be ready..."
-                    sleep 30 // Add a wait if needed
-                }
-            }
-        }
 
         stage('Checkout') {
             steps {
-                git branch: 'main', url: 'https://github.com/tush301995/Selenium-Test-Framework.git'
+                echo 'Checking out source code from GitHub'
+                checkout scm
             }
         }
 
         stage('Build') {
             steps {
-                bat 'mvn clean install -DseleniumGrid=true'
+                echo 'Building Maven project'
+                bat 'mvn clean compile'
             }
         }
 
         stage('Test') {
             steps {
-                bat "mvn clean test -DseleniumGrid=true"
+                echo 'Executing Selenium TestNG tests'
+                bat 'mvn test'
             }
         }
 
-        stage('Stop Selenium Grid') {
-            steps {
-                script {
-                    echo "Stopping Selenium Grid..."
-                    bat "docker compose -f ${COMPOSE_PATH}\\docker-compose.yml down"
-                }
-            }
-        }
-
-        stage('Reports') {
-            steps {
-                publishHTML(target: [
-                    reportDir: 'src/test/resources/ExtentReport',  
-                    reportFiles: 'ExtentReport.html',  
-                    reportName: 'Extent Report'
-                ])
-            }
-        }
     }
 
     post {
         always {
-            archiveArtifacts artifacts: '**/src/test/resources/ExtentReport/*.html', fingerprint: true
-            junit 'target/surefire-reports/*.xml'
+            echo 'Publishing test results'
+
+            junit(
+                testResults: '**/target/surefire-reports/*.xml',
+                allowEmptyResults: true
+            )
+
+            archiveArtifacts(
+                artifacts: 'src/test/resources/ExtentReport/ExtentReport.html',
+                allowEmptyArchive: true
+            )
         }
 
-      
+        success {
+            echo 'OrangeHRM automation execution successful!'
+        }
+
+        failure {
+            echo 'OrangeHRM automation execution failed!'
+        }
     }
 }
