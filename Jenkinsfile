@@ -1,88 +1,118 @@
-
 pipeline {
-
-    agent any
+    agent any  
 
     tools {
-        jdk 'JDK21'
-        maven 'Maven3'
+        maven 'maven-3.9.9' 
     }
 
-    options {
-        timestamps()
-        skipDefaultCheckout(true)
+    environment {
+        COMPOSE_PATH = "${WORKSPACE}/docker" // 🔁 Adjust if compose file is elsewhere
+        SELENIUM_GRID = "true"
     }
 
     stages {
-
-        stage('Git Checkout') {
+        stage('Start Selenium Grid via Docker Compose') {
             steps {
-                echo 'Downloading project from GitHub'
-                checkout scm
+                script {
+                    echo "Starting Selenium Grid with Docker Compose..."
+                    bat "docker compose -f ${COMPOSE_PATH}\\docker-compose.yml up -d"
+                    echo "Waiting for Selenium Grid to be ready..."
+                    sleep 30 // Add a wait if needed
+                }
             }
         }
 
-        stage('Clean Project') {
+        stage('Checkout') {
             steps {
-                echo 'Cleaning previous build files'
-                bat 'mvn clean'
+                git branch: 'main', url: 'https://github.com/tush301995/Selenium-Test-Framework'
             }
         }
 
-        stage('Compile Project') {
+        stage('Build') {
             steps {
-                echo 'Compiling Java code'
-                bat 'mvn compile test-compile'
+                bat 'mvn clean install -DseleniumGrid=true'
             }
         }
 
-        stage('Execute TestNG Tests') {
+        stage('Test') {
             steps {
-                echo 'Running Selenium Automation Tests'
-
-                bat '''
-                    mvn test -Dsurefire.suiteXmlFiles=src/test/resources/testng.xml
-                '''
+                bat "mvn clean test -DseleniumGrid=true"
             }
         }
 
-        stage('Test Results') {
+        stage('Stop Selenium Grid') {
             steps {
-                echo 'Test execution completed'
+                script {
+                    echo "Stopping Selenium Grid..."
+                    bat "docker compose -f ${COMPOSE_PATH}\\docker-compose.yml down"
+                }
+            }
+        }
+
+        stage('Reports') {
+            steps {
+                publishHTML(target: [
+                    reportDir: 'src/test/resources/ExtentReport',  
+                    reportFiles: 'SparkReport.html',  
+                    reportName: 'Extent Report'
+                ])
             }
         }
     }
 
     post {
-
         always {
-            echo 'Publishing TestNG Results'
-
-            junit allowEmptyResults: true,
-                  testResults: 'target/surefire-reports/*.xml'
-
-            echo 'Archiving Extent Reports, Logs and Screenshots'
-
-            archiveArtifacts artifacts: '''
-                src/test/resources/ExtentReport/**,
-                logs/**,
-                screenshots/**,
-                test-output/**,
-                target/surefire-reports/**
-            ''',
-            allowEmptyArchive: true
+            archiveArtifacts artifacts: '**/src/test/resources/ExtentReport/*.html', fingerprint: true
+            junit 'target/surefire-reports/*.xml'
         }
 
         success {
-            echo 'BUILD SUCCESSFUL!'
+            emailext (
+                to: 'hitendraverma22@gmail.com',
+                subject: "Build Success: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
+                body: """
+                <html>
+                <body>
+                <p>Hello Team,</p>
+                <p>The latest Jenkins build has completed successfully.</p>
+                <p><b>Project Name:</b> ${env.JOB_NAME}</p>
+                <p><b>Build Number:</b> #${env.BUILD_NUMBER}</p>
+                <p><b>Build Status:</b> <span style="color: green;"><b>SUCCESS</b></span></p>
+                <p><b>Build URL:</b> <a href="${env.BUILD_URL}">${env.BUILD_URL}</a></p>
+                <p><b>Extent Report:</b> <a href="http://localhost:8080/job/${env.JOB_NAME}/HTML_20Extent_20Report/">Click here</a></p>
+                <p>Best regards,</p>
+                <p><b>Automation Team</b></p>
+                </body>
+                </html>
+                """,
+                mimeType: 'text/html',
+                attachLog: true
+            )
         }
 
         failure {
-            echo 'BUILD FAILED! Please check console output.'
-        }
-
-        cleanup {
-            echo 'Jenkins Pipeline Completed'
+            emailext (
+                to: 'hitendraverma22@gmail.com',
+                subject: "Build Failed: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
+                body: """
+                <html>
+                <body>
+                <p>Hello Team,</p>
+                <p>The latest Jenkins build has <b style="color: red;">FAILED</b>.</p>
+                <p><b>Project Name:</b> ${env.JOB_NAME}</p>
+                <p><b>Build Number:</b> #${env.BUILD_NUMBER}</p>
+                <p><b>Build Status:</b> <span style="color: red;"><b>FAILED &#10060;</b></span></p>
+                <p><b>Build URL:</b> <a href="${env.BUILD_URL}">${env.BUILD_URL}</a></p>
+                <p><b>Please check the logs and take necessary actions.</b></p>
+                <p><b>Extent Report (if available):</b> <a href="http://localhost:8080/job/${env.JOB_NAME}/HTML_20Extent_20Report/">Click here</a></p>
+                <p>Best regards,</p>
+                <p><b>Automation Team</b></p>
+                </body>
+                </html>
+                """,
+                mimeType: 'text/html',
+                attachLog: true
+            )
         }
     }
 }
