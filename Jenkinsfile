@@ -24,7 +24,7 @@ pipeline {
 
         stage('Checkout') {
             steps {
-                git branch: 'main', url: 'https://github.com/tush301995/Selenium-Test-Framework'
+                git branch: 'main', url: 'https://github.com/hverma22/Selenium-Test-Framework.git'
             }
         }
 
@@ -53,7 +53,7 @@ pipeline {
             steps {
                 publishHTML(target: [
                     reportDir: 'src/test/resources/ExtentReport',  
-                    reportFiles: 'SparkReport.html',  
+                    reportFiles: 'ExtentReport.html',  
                     reportName: 'Extent Report'
                 ])
             }
