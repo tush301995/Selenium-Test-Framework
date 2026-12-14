@@ -2,8 +2,9 @@ pipeline {
     agent any  
 
     tools {
-        maven 'maven-3.10.3' 
-    }
+    jdk 'JDK-21'
+    maven 'maven-3.10.3'
+}
 
     environment {
         COMPOSE_PATH = "${WORKSPACE}/docker" // 🔁 Adjust if compose file is elsewhere
