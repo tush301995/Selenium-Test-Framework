@@ -1,24 +1,14 @@
+
 package com.pro.base;
 
 import java.io.FileInputStream;
-import io.opentelemetry.api.logs.Logger;
 import java.io.IOException;
+import java.net.URL;
 import java.time.Duration;
 import java.util.Properties;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 
-import org.testng.annotations.BeforeMethod;
-import org.testng.annotations.BeforeSuite;
-
-import com.pro.utilities.ExtentManager;
-import com.pro.utilities.LggerManager;
-import org.apache.logging.log4j.LogManager;
-
-import io.opentelemetry.api.logs.Logger;
-
-import org.testng.annotations.AfterMethod;
-import org.apache.hc.core5.util.Timeout;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.chrome.ChromeOptions;
@@ -26,137 +16,152 @@ import org.openqa.selenium.edge.EdgeDriver;
 import org.openqa.selenium.edge.EdgeOptions;
 import org.openqa.selenium.firefox.FirefoxDriver;
 import org.openqa.selenium.firefox.FirefoxOptions;
-import org.openqa.selenium.firefox.GeckoDriverInfo;
+import org.openqa.selenium.remote.RemoteWebDriver;
+
+import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.BeforeSuite;
+import org.testng.annotations.AfterMethod;
+import org.testng.annotations.Parameters;
+import org.testng.annotations.Optional;
 
 public class BaseClass {
 
-	
-	public static Properties prop;
-	public WebDriver driver;
-	//public static final Logger logger= LggerManager.getlogger(BaseClass.class);
-	
-	@BeforeSuite
-	public void loadconfig() throws IOException
-	{
-		prop=new Properties();
-		FileInputStream fis=new FileInputStream("src/main/resources/config.properties");
-		prop.load(fis);
-	//	ExtentManager.getReporter();
-	}
-	
-	
-	
+    public static Properties prop;
+    public WebDriver driver;
 
-	@BeforeMethod
-	public void setup() throws IOException
-	{
-		//Load configuration file
-		System.out.println("Setting up webdriver");
-		launchBrowser();
-		configureBrowser();
-		staticWait(2);
-		
-	}
-	
-	
-	/*
-	public void launchBrowser()
-	{
-		String browser =prop.getProperty("browser");
-		
-		if(browser.equalsIgnoreCase("chrome"))
-		{
-			driver = new ChromeDriver();
-		}
-		else if(browser.equalsIgnoreCase("firefox"))
-		{
-			driver = new FirefoxDriver();	
-		}
-		else
-		{
-			throw new IllegalArgumentException("Browser not supported"+browser);
-			
-		}
-		
-		
-	}*/
-	
-	private void configureBrowser()
-	{
+    // Load configuration file
+    @BeforeSuite
+    public void loadconfig() throws IOException {
 
-		//Implicat wait
-		int implicitwait= Integer.parseInt(prop.getProperty("implicitwait"));
-		driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(implicitwait));
-		
-		//maximize driver Navigate to url
-		try {
-			driver.get(prop.getProperty("url"));
-		} catch (Exception e) {
-			// TODO Auto-generated catch block
-			e.printStackTrace();
-		}
-		//logger.info("Config is loading");
-	}
-	
-	
+        prop = new Properties();
 
-	
-	private void launchBrowser()
-	{
-	    String browser = prop.getProperty("browser");
+        try (FileInputStream fis = new FileInputStream(
+                "src/main/resources/config.properties")) {
 
-	    if(browser.equalsIgnoreCase("chrome"))
-	    {
-	        driver = new ChromeDriver();
-	    }
-	    else if(browser.equalsIgnoreCase("firefox"))
-	    {
-	        driver = new FirefoxDriver();
-	    }
-	    else if(browser.equalsIgnoreCase("edge"))
-	    {
-	        driver = new EdgeDriver();
-	    }
-	    else
-	    {
-	        throw new IllegalArgumentException("Unsupported browser: " + browser);
-	    }
+            prop.load(fis);
+        }
 
-	    System.out.println("Browser launched: " + driver);
-	}
-	
-	public WebDriver getDriver()
-	{
-		return driver;
-	}
-	public void setDriver(WebDriver driver)
-	{
-		this.driver=driver; 
-	}
-	
-	public void staticWait(int seconds)
-	{
-		LockSupport.parkNanos(TimeUnit.SECONDS.toNanos(seconds));
-	}
-	
-	@AfterMethod
-	public void teardown()
-	{
-		if(driver!=null)
-		{
-			driver.quit();
-		}
-	}
+        System.out.println("Configuration loaded successfully");
+    }
 
+    // Setup browser before every test
+    @BeforeMethod
+    @Parameters("browser")
+    public void setup(@Optional("chrome") String browser)
+            throws IOException {
 
+        System.out.println("Setting up webdriver");
 
+        launchBrowser(browser);
+        configureBrowser();
+        staticWait(2);
+    }
 
+    // Launch browser using Local or Selenium Grid
+    private void launchBrowser(String browser) throws IOException {
 
+        boolean seleniumGrid = Boolean.parseBoolean(
+                prop.getProperty("seleniumGrid", "false"));
 
+        String gridURL = prop.getProperty("gridURL");
 
-	public static Properties getProp() {
-		// TODO Auto-generated method stub
-		return prop;
-	}
-	
+        if (seleniumGrid &&
+                (gridURL == null || gridURL.trim().isEmpty())) {
+
+            throw new IllegalArgumentException(
+                    "Grid URL is missing in config.properties");
+        }
+
+        URL remoteURL = seleniumGrid ? new URL(gridURL) : null;
+
+        if (browser.equalsIgnoreCase("chrome")) {
+
+            ChromeOptions options = new ChromeOptions();
+
+            if (seleniumGrid) {
+                driver = new RemoteWebDriver(remoteURL, options);
+            } else {
+                driver = new ChromeDriver(options);
+            }
+
+        } else if (browser.equalsIgnoreCase("firefox")) {
+
+            FirefoxOptions options = new FirefoxOptions();
+
+            if (seleniumGrid) {
+                driver = new RemoteWebDriver(remoteURL, options);
+            } else {
+                driver = new FirefoxDriver(options);
+            }
+
+        } else if (browser.equalsIgnoreCase("edge")) {
+
+            EdgeOptions options = new EdgeOptions();
+
+            if (seleniumGrid) {
+                driver = new RemoteWebDriver(remoteURL, options);
+            } else {
+                driver = new EdgeDriver(options);
+            }
+
+        } else {
+
+            throw new IllegalArgumentException(
+                    "Unsupported browser: " + browser);
+        }
+
+        System.out.println("Browser launched: " + browser);
+        System.out.println("Selenium Grid Enabled: " + seleniumGrid);
+    }
+
+    // Configure browser
+    private void configureBrowser() {
+
+        int implicitwait = Integer.parseInt(
+                prop.getProperty("implicitwait"));
+
+        driver.manage().timeouts().implicitlyWait(
+                Duration.ofSeconds(implicitwait));
+
+        driver.manage().window().maximize();
+
+        driver.get(prop.getProperty("url"));
+
+        System.out.println("Application URL opened successfully");
+    }
+
+    // Get WebDriver
+    public WebDriver getDriver() {
+        return driver;
+    }
+
+    // Set WebDriver
+    public void setDriver(WebDriver driver) {
+        this.driver = driver;
+    }
+
+    // Static wait
+    public void staticWait(int seconds) {
+
+        LockSupport.parkNanos(
+                TimeUnit.SECONDS.toNanos(seconds));
+    }
+
+    // Close browser after every test
+    @AfterMethod
+    public void teardown() {
+
+        if (driver != null) {
+
+            driver.quit();
+            driver = null;
+
+            System.out.println("Browser closed successfully");
+        }
+    }
+
+    // Get properties
+    public static Properties getProp() {
+        return prop;
+    }
 }
