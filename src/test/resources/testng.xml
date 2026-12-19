@@ -14,7 +14,7 @@
     </test>
 
     <test name="Firefox Smoke Tests">
-        <parameter name="browser" value="firefox"/>
+        <parameter name="browser" value="edge"/>
         <classes>
             <class name="com.pro.test.LoginPageTest"/>
             <class name="com.pro.test.PIMTest"/>
