@@ -12,7 +12,7 @@
             <class name="com.pro.test.PIMTest"/>
         </classes>
     </test>
-
+<!--
     <test name="Firefox Smoke Tests">
         <parameter name="browser" value="edge"/>
         <classes>
@@ -20,5 +20,5 @@
             <class name="com.pro.test.PIMTest"/>
         </classes>
     </test>
-
+-->
 </suite>
